@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useState, useMemo } from "react";
@@ -50,6 +49,22 @@ export default function Dashboard() {
       p.brand.toLowerCase().includes(searchQuery.toLowerCase())
     );
   }, [products, searchQuery]);
+
+  // Extract unique parties across all transactions for suggestions
+  const uniqueParties = useMemo(() => {
+    const parties = {
+      IN: new Set<string>(),
+      OUT: new Set<string>()
+    };
+    transactions.forEach(t => {
+      if (t.type === 'IN') parties.IN.add(t.party);
+      if (t.type === 'OUT') parties.OUT.add(t.party);
+    });
+    return {
+      IN: Array.from(parties.IN),
+      OUT: Array.from(parties.OUT)
+    };
+  }, [transactions]);
 
   if (isUserLoading) {
     return (
@@ -143,6 +158,7 @@ export default function Dashboard() {
             <LogTransactionForm 
               product={selectedProduct} 
               transactions={transactions.filter(t => t.productId === selectedProduct.id)}
+              allParties={uniqueParties}
               onComplete={() => setSelectedProduct(null)} 
             />
           )}

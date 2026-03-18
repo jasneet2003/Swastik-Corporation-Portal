@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useState } from "react";
@@ -27,10 +26,11 @@ import { Badge } from "@/components/ui/badge";
 interface Props {
   product: Product;
   transactions: Transaction[];
+  allParties: { IN: string[], OUT: string[] };
   onComplete: () => void;
 }
 
-export function LogTransactionForm({ product, transactions, onComplete }: Props) {
+export function LogTransactionForm({ product, transactions, allParties, onComplete }: Props) {
   const { firestore } = useFirebase();
   const { user } = useUser();
   const [type, setType] = useState<"IN" | "OUT" | null>(null);
@@ -53,7 +53,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
       });
       setQty("1");
       setParty("");
-      setType(null); // Reset after completion to collapse form
+      setType(null);
     } catch (error: any) {
       toast({ 
         variant: "destructive", 
@@ -80,6 +80,10 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
     onComplete();
   };
 
+  const suggestions = type ? allParties[type].filter(p => 
+    p.toLowerCase().includes(party.toLowerCase())
+  ).slice(0, 5) : [];
+
   return (
     <div className="space-y-6">
       {/* Product Summary Header */}
@@ -99,7 +103,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
         </div>
       </div>
 
-      {/* Movement Selection - Prioritizing STOCK OUT */}
+      {/* Movement Selection */}
       <div className="space-y-4">
         <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Stock Action</Label>
         <div className="grid grid-cols-2 gap-4">
@@ -172,6 +176,20 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
                     className="h-12 pl-10 border-2 focus-visible:ring-primary/20 rounded-xl" 
                   />
                 </div>
+                {suggestions.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 mt-2">
+                    {suggestions.map((s) => (
+                      <Badge 
+                        key={s} 
+                        variant="outline" 
+                        className="cursor-pointer hover:bg-primary/10 hover:border-primary transition-colors py-1"
+                        onClick={() => setParty(s)}
+                      >
+                        {s}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -203,7 +221,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
 
       <Separator className="my-6" />
 
-      {/* Item Ledger (History) Section */}
+      {/* Item Ledger Section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
@@ -256,7 +274,6 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
         </div>
       </div>
 
-      {/* Delete Confirmation Dialog */}
       <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
         <AlertDialogContent className="max-w-md rounded-2xl p-6">
           <AlertDialogHeader>
@@ -268,7 +285,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
             </AlertDialogTitle>
             <AlertDialogDescription className="pt-2 text-base">
               Are you sure you want to permanently remove <span className="font-bold text-foreground">{product.name}</span>? 
-              This will also delete all associated transaction history. This action cannot be undone.
+              This will also delete all associated transaction history.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-6 gap-2 sm:gap-0">
