@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { logTransaction, Product, Transaction } from "@/lib/inventory-service";
-import { ArrowUpRight, ArrowDownLeft, Loader2, History as HistoryIcon, Trash2, AlertTriangle, Calendar, User, Package } from "lucide-react";
+import { ArrowUpRight, ArrowDownLeft, Loader2, History as HistoryIcon, Trash2, AlertTriangle, Calendar, User, Package, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { useFirebase, useUser, deleteDocumentNonBlocking } from "@/firebase";
 import { format } from "date-fns";
@@ -33,7 +33,7 @@ interface Props {
 export function LogTransactionForm({ product, transactions, onComplete }: Props) {
   const { firestore } = useFirebase();
   const { user } = useUser();
-  const [type, setType] = useState<"IN" | "OUT">("IN");
+  const [type, setType] = useState<"IN" | "OUT" | null>(null);
   const [qty, setQty] = useState("1");
   const [party, setParty] = useState("");
   const [loading, setLoading] = useState(false);
@@ -41,12 +41,11 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
   const [deleteConfirmValue, setDeleteConfirmValue] = useState("");
   const { toast } = useToast();
   
-  // Ref for the delete input to help with focus if needed
   const deleteInputRef = useRef<HTMLInputElement>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!user || !firestore) return;
+    if (!user || !firestore || !type) return;
 
     setLoading(true);
     try {
@@ -57,6 +56,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
       });
       setQty("1");
       setParty("");
+      setType(null); // Reset after completion to collapse form
     } catch (error: any) {
       toast({ 
         variant: "destructive", 
@@ -101,95 +101,117 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
         </div>
       </div>
 
-      {/* Movement Form */}
-      <form onSubmit={handleSubmit} className="space-y-5">
+      {/* Movement Selection */}
+      <div className="space-y-4">
+        <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Select Action</Label>
         <div className="grid grid-cols-2 gap-4">
           <Button
             type="button"
             variant="outline"
-            className={`h-20 flex-col gap-2 border-2 transition-all rounded-xl ${
-              type === "IN" 
-                ? "border-secondary bg-secondary/5 text-secondary hover:bg-secondary/10 shadow-inner" 
-                : "border-border text-muted-foreground opacity-60 grayscale-[0.5]"
+            className={`h-24 flex-col gap-2 border-2 transition-all rounded-xl ${
+              type === "OUT" 
+                ? "border-destructive bg-destructive/5 text-destructive hover:bg-destructive/10 shadow-md ring-2 ring-destructive/20" 
+                : "border-border text-muted-foreground opacity-70"
             }`}
-            onClick={() => setType("IN")}
+            onClick={() => setType("OUT")}
           >
-            <ArrowUpRight className={`w-6 h-6 ${type === "IN" ? "animate-bounce" : ""}`} /> 
-            <span className="text-xs font-black tracking-widest">STOCK IN</span>
+            <ArrowDownLeft className={`w-7 h-7 ${type === "OUT" ? "scale-110" : ""}`} />
+            <span className="text-xs font-black tracking-widest">STOCK OUT</span>
           </Button>
           <Button
             type="button"
             variant="outline"
-            className={`h-20 flex-col gap-2 border-2 transition-all rounded-xl ${
-              type === "OUT" 
-                ? "border-destructive bg-destructive/5 text-destructive hover:bg-destructive/10 shadow-inner" 
-                : "border-border text-muted-foreground opacity-60 grayscale-[0.5]"
-            }`}
-            onClick={() => setType("OUT")}
-          >
-            <ArrowDownLeft className={`w-6 h-6 ${type === "OUT" ? "animate-bounce" : ""}`} />
-            <span className="text-xs font-black tracking-widest">STOCK OUT</span>
-          </Button>
-        </div>
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-          <div className="space-y-1.5">
-            <Label htmlFor="qty" className="text-xs font-bold text-muted-foreground ml-1">Quantity</Label>
-            <div className="relative">
-              <Package className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input 
-                id="qty" 
-                type="number" 
-                required 
-                value={qty} 
-                min="1" 
-                onChange={(e) => setQty(e.target.value)} 
-                className="h-12 pl-10 text-lg font-black border-2 focus-visible:ring-primary/20"
-              />
-            </div>
-          </div>
-
-          <div className="space-y-1.5">
-            <Label htmlFor="party" className="text-xs font-bold text-muted-foreground ml-1">
-              {type === "IN" ? "Supplier Name" : "Customer Name"}
-            </Label>
-            <div className="relative">
-              <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
-              <Input 
-                id="party" 
-                required 
-                value={party} 
-                onChange={(e) => setParty(e.target.value)} 
-                placeholder={type === "IN" ? "e.g. Spica Hydraulics" : "e.g. John Doe"} 
-                className="h-12 pl-10 border-2 focus-visible:ring-primary/20" 
-              />
-            </div>
-          </div>
-        </div>
-
-        <div className="flex gap-3 pt-2">
-          <Button 
-            type="button" 
-            variant="ghost" 
-            className="flex-1 h-12 font-bold text-muted-foreground" 
-            onClick={onComplete}
-            disabled={loading}
-          >
-            Cancel
-          </Button>
-          <Button 
-            type="submit" 
-            className={`flex-[2] h-12 text-lg font-black shadow-lg rounded-xl transition-transform active:scale-95 ${
+            className={`h-24 flex-col gap-2 border-2 transition-all rounded-xl ${
               type === "IN" 
-                ? "bg-secondary text-secondary-foreground hover:bg-secondary/90" 
-                : "bg-primary text-primary-foreground hover:bg-primary/90"
-            }`} 
-            disabled={loading}
+                ? "border-secondary bg-secondary/5 text-secondary hover:bg-secondary/10 shadow-md ring-2 ring-secondary/20" 
+                : "border-border text-muted-foreground opacity-70"
+            }`}
+            onClick={() => setType("IN")}
           >
-            {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `RECORD ${type}`}
+            <ArrowUpRight className={`w-7 h-7 ${type === "IN" ? "scale-110" : ""}`} /> 
+            <span className="text-xs font-black tracking-widest">STOCK IN</span>
           </Button>
         </div>
-      </form>
+      </div>
+
+      {/* Expanded Form Fields */}
+      {type && (
+        <form onSubmit={handleSubmit} className="space-y-5 animate-in slide-in-from-top-4 fade-in duration-300">
+          <div className="p-4 bg-muted/30 rounded-xl border border-dashed border-muted-foreground/20">
+            <div className="flex items-center gap-2 mb-4 text-xs font-bold text-muted-foreground uppercase tracking-widest">
+              <ChevronDown className="w-4 h-4" /> Transaction Details
+            </div>
+            
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div className="space-y-1.5">
+                <Label htmlFor="qty" className="text-[10px] font-black text-muted-foreground ml-1 uppercase">Quantity</Label>
+                <div className="relative">
+                  <Package className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input 
+                    id="qty" 
+                    type="number" 
+                    required 
+                    value={qty} 
+                    min="1" 
+                    onChange={(e) => setQty(e.target.value)} 
+                    className="h-12 pl-10 text-lg font-black border-2 focus-visible:ring-primary/20"
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <Label htmlFor="party" className="text-[10px] font-black text-muted-foreground ml-1 uppercase">
+                  {type === "IN" ? "Supplier Name" : "Customer Name"}
+                </Label>
+                <div className="relative">
+                  <User className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+                  <Input 
+                    id="party" 
+                    required 
+                    value={party} 
+                    onChange={(e) => setParty(e.target.value)} 
+                    placeholder={type === "IN" ? "e.g. Spica Hydraulics" : "e.g. John Doe"} 
+                    className="h-12 pl-10 border-2 focus-visible:ring-primary/20" 
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-2">
+            <Button 
+              type="button" 
+              variant="ghost" 
+              className="flex-1 h-12 font-bold text-muted-foreground" 
+              onClick={() => setType(null)}
+              disabled={loading}
+            >
+              Back
+            </Button>
+            <Button 
+              type="submit" 
+              className={`flex-[2] h-12 text-lg font-black shadow-lg rounded-xl transition-transform active:scale-95 ${
+                type === "IN" 
+                  ? "bg-secondary text-secondary-foreground hover:bg-secondary/90" 
+                  : "bg-primary text-primary-foreground hover:bg-primary/90"
+              }`} 
+              disabled={loading}
+            >
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `RECORD ${type}`}
+            </Button>
+          </div>
+        </form>
+      )}
+
+      {!type && (
+        <Button 
+          variant="ghost" 
+          className="w-full h-12 font-bold text-muted-foreground" 
+          onClick={onComplete}
+        >
+          Cancel
+        </Button>
+      )}
 
       <Separator className="my-6" />
 
@@ -275,7 +297,6 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
                   placeholder="---"
                   className="h-12 border-2 text-center text-xl font-black tracking-[0.5em] focus-visible:ring-destructive/20 focus-visible:border-destructive uppercase"
                   autoComplete="off"
-                  // Use a small delay for autoFocus to ensure focus trap doesn't block it
                   autoFocus 
                 />
               </div>
