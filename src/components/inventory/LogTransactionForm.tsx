@@ -6,11 +6,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { logTransaction, Product, Transaction } from "@/lib/inventory-service";
-import { ArrowUpRight, ArrowDownLeft, Loader2, History as HistoryIcon } from "lucide-react";
+import { ArrowUpRight, ArrowDownLeft, Loader2, History as HistoryIcon, Trash2, AlertTriangle } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirebase, useUser } from "@/firebase";
+import { useFirebase, useUser, deleteDocumentNonBlocking } from "@/firebase";
 import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
+import { doc } from "firebase/firestore";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 interface Props {
   product: Product;
@@ -25,6 +36,8 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
   const [qty, setQty] = useState("1");
   const [party, setParty] = useState("");
   const [loading, setLoading] = useState(false);
+  const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
+  const [deleteConfirmValue, setDeleteConfirmValue] = useState("");
   const { toast } = useToast();
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -38,7 +51,6 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
         title: "Transaction Successful", 
         description: `Successfully logged ${type} of ${qty} units for ${product.name}.` 
       });
-      // Clear form after success
       setQty("1");
       setParty("");
     } catch (error: any) {
@@ -50,6 +62,21 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleDeleteProduct = () => {
+    if (!user || !firestore || deleteConfirmValue !== "123") return;
+
+    const productRef = doc(firestore, "users", user.uid, "products", product.id);
+    deleteDocumentNonBlocking(productRef);
+    
+    toast({
+      title: "Product Deleted",
+      description: `${product.name} has been removed from inventory.`
+    });
+    
+    setIsDeleteDialogOpen(false);
+    onComplete();
   };
 
   return (
@@ -133,10 +160,21 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
       <Separator />
 
       <div className="space-y-3">
-        <h3 className="text-sm font-bold flex items-center gap-2 text-muted-foreground">
-          <HistoryIcon className="w-4 h-4" /> Recent Activity for {product.name}
+        <h3 className="text-sm font-bold flex items-center justify-between text-muted-foreground">
+          <span className="flex items-center gap-2">
+            <HistoryIcon className="w-4 h-4" /> Recent Activity
+          </span>
+          <Button 
+            variant="ghost" 
+            size="sm" 
+            className="text-destructive hover:text-destructive hover:bg-destructive/10 h-8 px-2"
+            onClick={() => setIsDeleteDialogOpen(true)}
+          >
+            <Trash2 className="w-4 h-4 mr-1" /> Delete Item
+          </Button>
         </h3>
-        <div className="space-y-2 max-h-[300px] overflow-y-auto pr-2 custom-scrollbar">
+        
+        <div className="space-y-2 max-h-[250px] overflow-y-auto pr-2 custom-scrollbar">
           {transactions.length === 0 ? (
             <div className="text-center py-8 text-xs text-muted-foreground bg-muted/20 rounded-lg border border-dashed">
               No previous transactions found for this item.
@@ -170,6 +208,42 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
           )}
         </div>
       </div>
+
+      <AlertDialog open={isDeleteDialogOpen} onOpenChange={setIsDeleteDialogOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle className="flex items-center gap-2 text-destructive">
+              <AlertTriangle className="w-5 h-5" /> Confirm Deletion
+            </AlertDialogTitle>
+            <AlertDialogDescription className="space-y-4">
+              <p>
+                Are you sure you want to delete <strong>{product.name}</strong>? This will remove the item from your inventory permanently.
+              </p>
+              <div className="space-y-2">
+                <Label htmlFor="delete-confirm" className="text-foreground">Type <span className="font-black text-primary">123</span> to confirm:</Label>
+                <Input 
+                  id="delete-confirm"
+                  value={deleteConfirmValue}
+                  onChange={(e) => setDeleteConfirmValue(e.target.value)}
+                  placeholder="123"
+                  className="border-primary/20 focus-visible:ring-primary"
+                  autoComplete="off"
+                />
+              </div>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => setDeleteConfirmValue("")}>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={deleteConfirmValue !== "123"}
+              onClick={handleDeleteProduct}
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground"
+            >
+              Delete Product
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </div>
   );
 }
