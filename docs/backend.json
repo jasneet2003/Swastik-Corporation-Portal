@@ -1,0 +1,147 @@
+{
+  "entities": {
+    "Product": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Product",
+      "type": "object",
+      "description": "Represents a hydraulic product in the inventory, tracking its stock levels and critical thresholds.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Product entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "The name of the hydraulic product."
+        },
+        "brand": {
+          "type": "string",
+          "description": "The brand of the hydraulic product, e.g., 'Spica', 'Polyhydron'."
+        },
+        "stock": {
+          "type": "number",
+          "description": "The current calculated stock level of the product."
+        },
+        "minStockThreshold": {
+          "type": "number",
+          "description": "The minimum stock level for this product, used to trigger UI alerts."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "brand",
+        "stock",
+        "minStockThreshold"
+      ]
+    },
+    "Transaction": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Transaction",
+      "type": "object",
+      "description": "Records individual stock movements (IN/OUT) for products, providing a comprehensive transaction history.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Transaction entity."
+        },
+        "productId": {
+          "type": "string",
+          "description": "Reference to the Product entity involved in this transaction. (Relationship: Product 1:N Transaction)"
+        },
+        "type": {
+          "type": "string",
+          "description": "The type of stock movement, strictly 'IN' (stock received) or 'OUT' (stock dispatched)."
+        },
+        "quantity": {
+          "type": "number",
+          "description": "The quantity of the product moved in this transaction."
+        },
+        "party": {
+          "type": "string",
+          "description": "The name of the customer (for 'OUT' transactions) or supplier (for 'IN' transactions)."
+        },
+        "timestamp": {
+          "type": "string",
+          "description": "The date and time when the transaction occurred.",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "productId",
+        "type",
+        "quantity",
+        "party",
+        "timestamp"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Represents an authenticated user, serving as the root for user-specific data. The document ID is the Firebase Auth UID. This collection primarily acts as a container for user-owned subcollections.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Authentication User ID (UID) of the user who owns the associated data."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/products/{productId}",
+        "definition": {
+          "entityName": "Product",
+          "schema": {
+            "$ref": "#/backend/entities/Product"
+          },
+          "description": "Stores individual hydraulic product records, including stock levels and thresholds, owned by a specific user. The 'ownerId' is implicitly defined by the `{userId}` in the path, achieving authorization independence.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Authentication User ID (UID) of the product's owner."
+            },
+            {
+              "name": "productId",
+              "description": "The unique identifier for a specific product document."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/users/{userId}/transactions/{transactionId}",
+        "definition": {
+          "entityName": "Transaction",
+          "schema": {
+            "$ref": "#/backend/entities/Transaction"
+          },
+          "description": "Records individual stock movements (IN/OUT) for products belonging to a specific user. The 'ownerId' is implicitly defined by the `{userId}` in the path, and the 'productId' is denormalized within the document, ensuring authorization independence and query efficiency.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique Firebase Authentication User ID (UID) of the user who initiated or is associated with the transaction."
+            },
+            {
+              "name": "transactionId",
+              "description": "The unique identifier for a specific transaction document."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The recommended Firestore structure utilizes a user-centric, hierarchical pathing model to ensure strict authorization independence, simplified security rules, and efficient querying, adhering to all core design principles.\n\n**Authorization Independence (CRITICAL):** By placing `Product` and `Transaction` data as subcollections under a user's dedicated path (`/users/{userId}/products` and `/users/{userId}/transactions`), the authorization context is intrinsically linked to the authenticated user's ID (`request.auth.uid`). This eliminates the need for any `get()` operations in security rules to check parent document permissions. The `userId` wildcard in the path directly corresponds to `request.auth.uid`, making rules as simple as `allow read, write: if request.auth.uid == userId;`. This denormalization (where the 'owner' is implied by the path) allows for atomic operations (transactions/batch writes) between related documents (e.g., updating a product's stock and logging a new transaction) without complex cross-document authorization checks.\n\n**QAPs (Query-Aware Permissions / Rules are not Filters):** This structure inherently supports secure and efficient `list` operations. When a client requests `/users/{request.auth.uid}/products`, Firestore can directly filter results based on the path, ensuring that only products belonging to the authenticated user are returned. The security rules will allow `list` only if the `userId` in the path matches `request.auth.uid`, preventing unauthorized users from even attempting to list another user's data. This fulfills the QAP mandate by structuring data such that access patterns align perfectly with security constraints.\n\n**Structural Segregation:** `products` and `transactions` are segregated into their own subcollections, each maintaining a homogeneous security posture (owner-only access). This prevents mixing data with different access requirements and keeps rules clear.\n\n**Access Modeling & Consistency:** The design employs 'Path-Based ownership' and 'Hierarchical Paths for User-Owned Data' as mandated. All product and transaction data is explicitly tied to a user, providing clear intent. Standardized wildcards (`{userId}`, `{productId}`, `{transactionId}`) ensure predictability and debuggability."
+  }
+}

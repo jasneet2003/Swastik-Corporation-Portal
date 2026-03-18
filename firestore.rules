@@ -1,0 +1,111 @@
+/**
+ * Firestore Security Rules for Hydraulic Inventory Management
+ *
+ * Core Philosophy:
+ * This ruleset implements a strict user-centric ownership model. All application data 
+ * (products and transactions) is nested hierarchically under a specific user's document 
+ * path. This ensures physical data isolation between users and simplifies authorization 
+ * by making the path itself the primary security context.
+ *
+ * Data Structure:
+ * - /users/{userId}: The root document for an authenticated user.
+ * - /users/{userId}/products/{productId}: Individual inventory items owned by the user.
+ * - /users/{userId}/transactions/{transactionId}: Historical stock movements (IN/OUT) 
+ *   linked to the user's products.
+ *
+ * Key Security Decisions:
+ * 1. Path-Based Authorization: Access to any document within a `/users/{userId}` tree 
+ *    is strictly restricted to the user whose Firebase Auth UID matches the `{userId}` wildcard.
+ * 2. Denormalization for Integrity: Documents include their own IDs (e.g., productId) 
+ *    within their data. Rules enforce that these internal IDs match the Firestore 
+ *    document ID during creation to maintain relational integrity.
+ * 3. Prototyping Flexibility: While authorization is strictly enforced, the specific 
+ *    schema of product attributes (names, brands, etc.) is not validated to allow for 
+ *    rapid UI iteration.
+ * 4. Destructive Operation Safety: All updates and deletes require a pre-condition 
+ *    check to ensure the document exists and is owned by the requester before 
+ *    the operation is processed.
+ */
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // --- Helper Functions ---
+
+    /** 
+     * @description Checks if the request is made by a signed-in user.
+     */
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    /** 
+     * @description Checks if the authenticated user's UID matches the provided userId.
+     */
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    /** 
+     * @description Ensures the user is the owner and the document already exists 
+     * for state-changing operations like update and delete.
+     */
+    function isExistingOwner(userId) {
+      return isOwner(userId) && resource != null;
+    }
+
+    // --- Collection Rules ---
+
+    /**
+     * @description User Root Document: Allows users to manage their own profile/root entry.
+     * @path /users/{userId}
+     * @allow Authenticated user with matching UID (get, list, create, update, delete).
+     * @deny Any user attempting to access a userId document that does not match their UID.
+     * @principle Path-based ownership for the root user identity.
+     */
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+      allow create: if isOwner(userId);
+      allow update, delete: if isExistingOwner(userId);
+
+      /**
+       * @description Product Collection: Stores inventory items.
+       * @path /users/{userId}/products/{productId}
+       * @allow User 'abc' creates a product at /users/abc/products/prod_123 where data.id == 'prod_123'.
+       * @deny User 'abc' attempts to list products at /users/xyz/products.
+       * @principle Hierarchical ownership and relational integrity via ID matching.
+       */
+      match /products/{productId} {
+        allow get, list: if isOwner(userId);
+        
+        // Ensure the internal ID matches the document ID on creation for path consistency
+        allow create: if isOwner(userId) && request.resource.data.id == productId;
+        
+        // Ensure ID is immutable during updates
+        allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+        
+        allow delete: if isExistingOwner(userId);
+      }
+
+      /**
+       * @description Transaction Collection: Logs stock movements.
+       * @path /users/{userId}/transactions/{transactionId}
+       * @allow User 'abc' creates an 'IN' transaction for their own product.
+       * @deny User 'abc' attempts to delete a transaction belonging to user 'xyz'.
+       * @principle Restricts access to a user's own private transaction ledger.
+       */
+      match /transactions/{transactionId} {
+        allow get, list: if isOwner(userId);
+        
+        // Ensure the internal ID matches the document ID on creation
+        allow create: if isOwner(userId) && request.resource.data.id == transactionId;
+        
+        // Ensure ID is immutable during updates
+        allow update: if isExistingOwner(userId) && request.resource.data.id == resource.data.id;
+        
+        allow delete: if isExistingOwner(userId);
+      }
+    }
+  }
+}
