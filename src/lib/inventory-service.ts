@@ -101,21 +101,21 @@ export async function deleteProductWithHistory(db: Firestore, userId: string, pr
   const productRef = doc(db, "users", userId, "products", productId);
   const transactionsRef = collection(db, "users", userId, "transactions");
   
-  // Find all transactions for this product
+  // Find all transactions for this specific product ID
   const q = query(transactionsRef, where("productId", "==", productId));
   const snapshot = await getDocs(q);
 
   const batch = writeBatch(db);
   
-  // Add all transactions to deletion batch
+  // Add all found transactions to the deletion batch
   snapshot.docs.forEach((doc) => {
     batch.delete(doc.ref);
   });
   
-  // Add the product itself to deletion batch
+  // Add the product itself to the deletion batch
   batch.delete(productRef);
   
-  // Commit the batch
+  // Commit the batch atomically
   return batch.commit();
 }
 

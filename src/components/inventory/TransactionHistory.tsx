@@ -23,17 +23,22 @@ export function TransactionHistory({ transactions, products }: Props) {
   };
 
   const filteredTransactions = useMemo(() => {
-    if (!partySearch.trim()) return transactions;
-    return transactions.filter(t => 
+    // 1. Filter out transactions for products that no longer exist (orphaned records)
+    const productIds = new Set(products.map(p => p.id));
+    const validTransactions = transactions.filter(t => productIds.has(t.productId));
+
+    // 2. Apply party search if present
+    if (!partySearch.trim()) return validTransactions;
+    return validTransactions.filter(t => 
       t.party.toLowerCase().includes(partySearch.toLowerCase())
     );
-  }, [transactions, partySearch]);
+  }, [transactions, products, partySearch]);
 
   const uniquePartiesCount = useMemo(() => {
     const parties = new Set<string>();
-    transactions.forEach(t => parties.add(t.party));
+    filteredTransactions.forEach(t => parties.add(t.party));
     return parties.size;
-  }, [transactions]);
+  }, [filteredTransactions]);
 
   return (
     <Card className="shadow-lg border-none bg-white overflow-hidden">
@@ -87,7 +92,7 @@ export function TransactionHistory({ transactions, products }: Props) {
           {filteredTransactions.length === 0 ? (
             <div className="p-16 text-center text-muted-foreground">
               <History className="w-12 h-12 mx-auto mb-4 opacity-10" />
-              <p className="font-bold">No transactions found for this partner.</p>
+              <p className="font-bold">No transactions found.</p>
             </div>
           ) : (
             filteredTransactions.map((t) => (
