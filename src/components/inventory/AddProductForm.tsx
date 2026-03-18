@@ -11,8 +11,11 @@ import { addProduct } from "@/lib/inventory-service";
 import { Wand2, Loader2, Plus } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
 import { Badge } from "@/components/ui/badge";
+import { useFirebase, useUser } from "@/firebase";
 
 export function AddProductForm() {
+  const { firestore } = useFirebase();
+  const { user } = useUser();
   const [description, setDescription] = useState("");
   const [name, setName] = useState("");
   const [brand, setBrand] = useState("");
@@ -39,9 +42,11 @@ export function AddProductForm() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!user || !firestore) return;
+
     setLoading(true);
     try {
-      await addProduct({
+      await addProduct(firestore, user.uid, {
         name,
         brand,
         stock: Number(stock),

@@ -1,7 +1,6 @@
 
 import {
   collection,
-  addDoc,
   doc,
   runTransaction,
   serverTimestamp,
@@ -9,8 +8,9 @@ import {
   orderBy,
   onSnapshot,
   Timestamp,
+  Firestore,
+  setDoc,
 } from "firebase/firestore";
-import { db } from "./firebase";
 
 export interface Product {
   id: string;
@@ -22,37 +22,40 @@ export interface Product {
 
 export interface Transaction {
   id: string;
-  product_id: string;
+  productId: string;
   type: "IN" | "OUT";
-  qty: number;
+  quantity: number;
   party: string;
   timestamp: Timestamp;
 }
 
 /**
- * Add a new product to the products collection.
+ * Add a new product to the user's products collection.
  */
-export async function addProduct(product: Omit<Product, "id">) {
-  try {
-    const docRef = await addDoc(collection(db, "products"), product);
-    return docRef.id;
-  } catch (e) {
-    console.error("Error adding product: ", e);
-    throw e;
-  }
+export async function addProduct(db: Firestore, userId: string, productData: Omit<Product, "id">) {
+  const productsRef = collection(db, "users", userId, "products");
+  const newProductRef = doc(productsRef);
+  const product = {
+    ...productData,
+    id: newProductRef.id,
+  };
+  await setDoc(newProductRef, product);
+  return newProductRef.id;
 }
 
 /**
  * Log a transaction and atomically update product stock level.
  */
 export async function logTransaction(
+  db: Firestore,
+  userId: string,
   productId: string,
   type: "IN" | "OUT",
-  qty: number,
+  quantity: number,
   party: string
 ) {
-  const productRef = doc(db, "products", productId);
-  const transactionRef = collection(db, "transactions");
+  const productRef = doc(db, "users", userId, "products", productId);
+  const transactionsRef = collection(db, "users", userId, "transactions");
 
   try {
     await runTransaction(db, async (transaction) => {
@@ -62,7 +65,7 @@ export async function logTransaction(
       }
 
       const currentStock = productDoc.data().stock || 0;
-      const newStock = type === "IN" ? currentStock + qty : currentStock - qty;
+      const newStock = type === "IN" ? currentStock + quantity : currentStock - quantity;
 
       if (type === "OUT" && newStock < 0) {
         throw new Error("Insufficient stock for this transaction.");
@@ -72,11 +75,12 @@ export async function logTransaction(
       transaction.update(productRef, { stock: newStock });
 
       // Log transaction
-      const newTransactionDoc = doc(transactionRef);
+      const newTransactionDoc = doc(transactionsRef);
       transaction.set(newTransactionDoc, {
-        product_id: productId,
+        id: newTransactionDoc.id,
+        productId,
         type,
-        qty,
+        quantity,
         party,
         timestamp: serverTimestamp(),
       });
@@ -90,12 +94,12 @@ export async function logTransaction(
 /**
  * Set up real-time listener for products.
  */
-export function subscribeToProducts(callback: (products: Product[]) => void) {
-  const q = query(collection(db, "products"), orderBy("name"));
+export function subscribeToProducts(db: Firestore, userId: string, callback: (products: Product[]) => void) {
+  const q = query(collection(db, "users", userId, "products"), orderBy("name"));
   return onSnapshot(q, (snapshot) => {
     const products = snapshot.docs.map((doc) => ({
-      id: doc.id,
       ...doc.data(),
+      id: doc.id,
     })) as Product[];
     callback(products);
   });
@@ -104,12 +108,12 @@ export function subscribeToProducts(callback: (products: Product[]) => void) {
 /**
  * Set up real-time listener for transactions.
  */
-export function subscribeToTransactions(callback: (transactions: Transaction[]) => void) {
-  const q = query(collection(db, "transactions"), orderBy("timestamp", "desc"));
+export function subscribeToTransactions(db: Firestore, userId: string, callback: (transactions: Transaction[]) => void) {
+  const q = query(collection(db, "users", userId, "transactions"), orderBy("timestamp", "desc"));
   return onSnapshot(q, (snapshot) => {
     const transactions = snapshot.docs.map((doc) => ({
-      id: doc.id,
       ...doc.data(),
+      id: doc.id,
     })) as Transaction[];
     callback(transactions);
   });

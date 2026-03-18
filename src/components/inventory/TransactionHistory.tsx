@@ -33,19 +33,19 @@ export function TransactionHistory({ transactions, products }: Props) {
                 <div className="flex items-center gap-3">
                   <div className={`p-2 rounded-full ${t.type === 'IN' ? 'bg-secondary/10' : 'bg-destructive/10'}`}>
                     {t.type === 'IN' ? (
-                      <ArrowUpRight className={`w-5 h-5 ${t.type === 'IN' ? 'text-secondary' : 'text-destructive'}`} />
+                      <ArrowUpRight className="w-5 h-5 text-secondary" />
                     ) : (
-                      <ArrowDownLeft className={`w-5 h-5 ${t.type === 'IN' ? 'text-secondary' : 'text-destructive'}`} />
+                      <ArrowDownLeft className="w-5 h-5 text-destructive" />
                     )}
                   </div>
                   <div>
-                    <div className="font-semibold text-sm">{getProductName(t.product_id)}</div>
+                    <div className="font-semibold text-sm">{getProductName(t.productId)}</div>
                     <div className="text-xs text-muted-foreground font-medium">{t.party}</div>
                   </div>
                 </div>
                 <div className="text-right">
                   <div className={`text-lg font-bold ${t.type === 'IN' ? 'text-secondary' : 'text-destructive'}`}>
-                    {t.type === 'IN' ? '+' : '-'}{t.qty}
+                    {t.type === 'IN' ? '+' : '-'}{t.quantity}
                   </div>
                   <div className="text-[10px] text-muted-foreground">
                     {t.timestamp ? format(t.timestamp.toDate(), "MMM d, HH:mm") : "Pending..."}
