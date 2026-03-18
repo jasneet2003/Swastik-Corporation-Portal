@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -38,20 +38,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
   const [party, setParty] = useState("");
   const [loading, setLoading] = useState(false);
   const [isDeleteDialogOpen, setIsDeleteDialogOpen] = useState(false);
-  const [deleteConfirmValue, setDeleteConfirmValue] = useState("");
   const { toast } = useToast();
-  
-  const deleteInputRef = useRef<HTMLInputElement>(null);
-
-  // Fix for nested dialog focus issues: explicitly focus the input when the alert dialog opens
-  useEffect(() => {
-    if (isDeleteDialogOpen) {
-      const timer = setTimeout(() => {
-        deleteInputRef.current?.focus();
-      }, 150); // Slight delay for the animation to settle
-      return () => clearTimeout(timer);
-    }
-  }, [isDeleteDialogOpen]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -79,7 +66,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
   };
 
   const handleDeleteProduct = () => {
-    if (!user || !firestore || deleteConfirmValue !== "123") return;
+    if (!user || !firestore) return;
 
     const productRef = doc(firestore, "users", user.uid, "products", product.id);
     deleteDocumentNonBlocking(productRef);
@@ -226,10 +213,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
             variant="ghost" 
             size="sm" 
             className="text-destructive hover:text-destructive hover:bg-destructive/5 h-8 px-2 font-bold rounded-lg"
-            onClick={() => {
-              setDeleteConfirmValue("");
-              setIsDeleteDialogOpen(true);
-            }}
+            onClick={() => setIsDeleteDialogOpen(true)}
           >
             <Trash2 className="w-4 h-4 mr-1" /> Delete Product
           </Button>
@@ -280,42 +264,23 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
               <div className="p-2 bg-destructive/10 rounded-full">
                 <AlertTriangle className="w-6 h-6" />
               </div>
-              DELETION SECURITY
+              CONFIRM DELETION
             </AlertDialogTitle>
-            <AlertDialogDescription className="space-y-4 pt-2">
-              <p className="text-foreground font-medium">
-                Warning: You are permanently removing <span className="font-black underline">{product.name}</span>. This action wipes the item and its entire transaction ledger.
-              </p>
-              <div className="space-y-3 bg-muted/50 p-4 rounded-xl border">
-                <Label htmlFor="delete-confirm" className="text-xs font-black text-muted-foreground uppercase tracking-widest">
-                  Type <span className="text-destructive font-black">123</span> to confirm:
-                </Label>
-                <Input 
-                  id="delete-confirm"
-                  ref={deleteInputRef}
-                  value={deleteConfirmValue}
-                  onChange={(e) => setDeleteConfirmValue(e.target.value)}
-                  placeholder="---"
-                  className="h-12 border-2 text-center text-xl font-black tracking-[0.5em] focus-visible:ring-destructive/20 focus-visible:border-destructive uppercase rounded-xl"
-                  autoComplete="off"
-                />
-              </div>
+            <AlertDialogDescription className="pt-2 text-base">
+              Are you sure you want to permanently remove <span className="font-bold text-foreground">{product.name}</span>? 
+              This will also delete all associated transaction history. This action cannot be undone.
             </AlertDialogDescription>
           </AlertDialogHeader>
-          <AlertDialogFooter className="mt-4 gap-2">
+          <AlertDialogFooter className="mt-6 gap-2 sm:gap-0">
             <AlertDialogCancel 
               className="rounded-xl font-bold h-11 border-2"
-              onClick={() => {
-                setDeleteConfirmValue("");
-                setIsDeleteDialogOpen(false);
-              }}
+              onClick={() => setIsDeleteDialogOpen(false)}
             >
-              CANCEL
+              KEEP PRODUCT
             </AlertDialogCancel>
             <AlertDialogAction
-              disabled={deleteConfirmValue !== "123"}
               onClick={handleDeleteProduct}
-              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-xl h-11 font-black shadow-lg disabled:opacity-30 transition-all"
+              className="bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-xl h-11 font-black shadow-lg"
             >
               DELETE PERMANENTLY
             </AlertDialogAction>
