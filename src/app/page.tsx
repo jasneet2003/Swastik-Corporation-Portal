@@ -135,13 +135,14 @@ export default function Dashboard() {
 
       {/* Action Dialog */}
       <Dialog open={!!selectedProduct} onOpenChange={(open) => !open && setSelectedProduct(null)}>
-        <DialogContent className="sm:max-w-md">
+        <DialogContent className="sm:max-w-xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Stock Movement</DialogTitle>
+            <DialogTitle>Stock Movement & History</DialogTitle>
           </DialogHeader>
           {selectedProduct && (
             <LogTransactionForm 
               product={selectedProduct} 
+              transactions={transactions.filter(t => t.productId === selectedProduct.id)}
               onComplete={() => setSelectedProduct(null)} 
             />
           )}
