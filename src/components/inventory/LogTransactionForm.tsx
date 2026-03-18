@@ -1,16 +1,16 @@
+
 "use client";
 
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { logTransaction, Product, Transaction } from "@/lib/inventory-service";
+import { logTransaction, deleteProductWithHistory, Product, Transaction } from "@/lib/inventory-service";
 import { ArrowUpRight, ArrowDownLeft, Loader2, History as HistoryIcon, Trash2, AlertTriangle, Calendar, User, Package, ChevronDown } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
-import { useFirebase, useUser, deleteDocumentNonBlocking } from "@/firebase";
+import { useFirebase, useUser, errorEmitter, FirestorePermissionError } from "@/firebase";
 import { format } from "date-fns";
 import { Separator } from "@/components/ui/separator";
-import { doc } from "firebase/firestore";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -68,16 +68,25 @@ export function LogTransactionForm({ product, transactions, allParties, onComple
   const handleDeleteProduct = () => {
     if (!user || !firestore) return;
 
-    const productRef = doc(firestore, "users", user.uid, "products", product.id);
-    deleteDocumentNonBlocking(productRef);
-    
-    toast({
-      title: "Product Deleted",
-      description: `${product.name} has been removed from inventory.`
-    });
-    
-    setIsDeleteDialogOpen(false);
-    onComplete();
+    setLoading(true);
+    deleteProductWithHistory(firestore, user.uid, product.id)
+      .then(() => {
+        toast({
+          title: "Product Deleted",
+          description: `${product.name} and its history have been removed.`
+        });
+        onComplete();
+      })
+      .catch((error) => {
+        errorEmitter.emit('permission-error', new FirestorePermissionError({
+          path: `users/${user.uid}/products/${product.id}`,
+          operation: 'delete'
+        }));
+      })
+      .finally(() => {
+        setLoading(false);
+        setIsDeleteDialogOpen(false);
+      });
   };
 
   const suggestions = type ? allParties[type].filter(p => 
@@ -232,6 +241,7 @@ export function LogTransactionForm({ product, transactions, allParties, onComple
             size="sm" 
             className="text-destructive hover:text-destructive hover:bg-destructive/5 h-8 px-2 font-bold rounded-lg"
             onClick={() => setIsDeleteDialogOpen(true)}
+            disabled={loading}
           >
             <Trash2 className="w-4 h-4 mr-1" /> Delete Product
           </Button>
@@ -285,20 +295,23 @@ export function LogTransactionForm({ product, transactions, allParties, onComple
             </AlertDialogTitle>
             <AlertDialogDescription className="pt-2 text-base">
               Are you sure you want to permanently remove <span className="font-bold text-foreground">{product.name}</span>? 
-              This will also delete all associated transaction history.
+              This will also delete <span className="font-bold text-destructive">all associated transaction history</span>.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="mt-6 gap-2 sm:gap-0">
             <AlertDialogCancel 
               className="rounded-xl font-bold h-11 border-2"
               onClick={() => setIsDeleteDialogOpen(false)}
+              disabled={loading}
             >
               KEEP PRODUCT
             </AlertDialogCancel>
             <AlertDialogAction
               onClick={handleDeleteProduct}
               className="bg-destructive hover:bg-destructive/90 text-destructive-foreground rounded-xl h-11 font-black shadow-lg"
+              disabled={loading}
             >
+              {loading ? <Loader2 className="w-4 h-4 animate-spin mr-2" /> : null}
               DELETE PERMANENTLY
             </AlertDialogAction>
           </AlertDialogFooter>

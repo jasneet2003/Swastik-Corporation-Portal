@@ -6,6 +6,9 @@ import {
   serverTimestamp,
   query,
   orderBy,
+  where,
+  getDocs,
+  writeBatch,
   onSnapshot,
   Timestamp,
   Firestore,
@@ -89,6 +92,31 @@ export async function logTransaction(
     console.error("Transaction failed: ", e);
     throw e;
   }
+}
+
+/**
+ * Deletes a product and all its associated transactions.
+ */
+export async function deleteProductWithHistory(db: Firestore, userId: string, productId: string) {
+  const productRef = doc(db, "users", userId, "products", productId);
+  const transactionsRef = collection(db, "users", userId, "transactions");
+  
+  // Find all transactions for this product
+  const q = query(transactionsRef, where("productId", "==", productId));
+  const snapshot = await getDocs(q);
+
+  const batch = writeBatch(db);
+  
+  // Add all transactions to deletion batch
+  snapshot.docs.forEach((doc) => {
+    batch.delete(doc.ref);
+  });
+  
+  // Add the product itself to deletion batch
+  batch.delete(productRef);
+  
+  // Commit the batch
+  return batch.commit();
 }
 
 /**
