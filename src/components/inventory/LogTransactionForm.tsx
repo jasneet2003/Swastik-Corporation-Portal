@@ -43,6 +43,16 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
   
   const deleteInputRef = useRef<HTMLInputElement>(null);
 
+  // Fix for nested dialog focus issues: explicitly focus the input when the alert dialog opens
+  useEffect(() => {
+    if (isDeleteDialogOpen) {
+      const timer = setTimeout(() => {
+        deleteInputRef.current?.focus();
+      }, 150); // Slight delay for the animation to settle
+      return () => clearTimeout(timer);
+    }
+  }, [isDeleteDialogOpen]);
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !firestore || !type) return;
@@ -85,7 +95,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
 
   return (
     <div className="space-y-6">
-      {/* Product Summary Card */}
+      {/* Product Summary Header */}
       <div className="p-5 bg-gradient-to-br from-primary/5 to-primary/10 rounded-xl border border-primary/10 shadow-sm">
         <div className="flex justify-between items-start mb-2">
           <div>
@@ -93,58 +103,59 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
             <div className="text-xs text-muted-foreground uppercase font-bold tracking-wider">{product.brand}</div>
           </div>
           <Badge variant={product.stock <= product.min ? "destructive" : "secondary"} className="h-6">
-            <Package className="w-3 h-3 mr-1" /> Stock: {product.stock}
+            <Package className="w-3 h-3 mr-1" /> {product.stock} Units
           </Badge>
         </div>
-        <div className="text-[10px] text-muted-foreground font-medium">
-          MINIMUM THRESHOLD: {product.min} UNITS
+        <div className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
+          <AlertTriangle className="w-3 h-3 text-amber-500" />
+          ALERT AT {product.min} UNITS OR BELOW
         </div>
       </div>
 
-      {/* Movement Selection */}
+      {/* Movement Selection - Prioritizing STOCK OUT */}
       <div className="space-y-4">
-        <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Select Action</Label>
+        <Label className="text-xs font-black uppercase tracking-widest text-muted-foreground ml-1">Stock Action</Label>
         <div className="grid grid-cols-2 gap-4">
           <Button
             type="button"
             variant="outline"
-            className={`h-24 flex-col gap-2 border-2 transition-all rounded-xl ${
+            className={`h-24 flex-col gap-2 border-2 transition-all rounded-2xl ${
               type === "OUT" 
                 ? "border-destructive bg-destructive/5 text-destructive hover:bg-destructive/10 shadow-md ring-2 ring-destructive/20" 
-                : "border-border text-muted-foreground opacity-70"
+                : "border-border text-muted-foreground opacity-70 hover:opacity-100"
             }`}
             onClick={() => setType("OUT")}
           >
-            <ArrowDownLeft className={`w-7 h-7 ${type === "OUT" ? "scale-110" : ""}`} />
+            <ArrowDownLeft className={`w-8 h-8 ${type === "OUT" ? "scale-110" : ""}`} />
             <span className="text-xs font-black tracking-widest">STOCK OUT</span>
           </Button>
           <Button
             type="button"
             variant="outline"
-            className={`h-24 flex-col gap-2 border-2 transition-all rounded-xl ${
+            className={`h-24 flex-col gap-2 border-2 transition-all rounded-2xl ${
               type === "IN" 
                 ? "border-secondary bg-secondary/5 text-secondary hover:bg-secondary/10 shadow-md ring-2 ring-secondary/20" 
-                : "border-border text-muted-foreground opacity-70"
+                : "border-border text-muted-foreground opacity-70 hover:opacity-100"
             }`}
             onClick={() => setType("IN")}
           >
-            <ArrowUpRight className={`w-7 h-7 ${type === "IN" ? "scale-110" : ""}`} /> 
+            <ArrowUpRight className={`w-8 h-8 ${type === "IN" ? "scale-110" : ""}`} /> 
             <span className="text-xs font-black tracking-widest">STOCK IN</span>
           </Button>
         </div>
       </div>
 
-      {/* Expanded Form Fields */}
+      {/* Expanded Transaction Details Form */}
       {type && (
         <form onSubmit={handleSubmit} className="space-y-5 animate-in slide-in-from-top-4 fade-in duration-300">
-          <div className="p-4 bg-muted/30 rounded-xl border border-dashed border-muted-foreground/20">
-            <div className="flex items-center gap-2 mb-4 text-xs font-bold text-muted-foreground uppercase tracking-widest">
-              <ChevronDown className="w-4 h-4" /> Transaction Details
+          <div className="p-4 bg-muted/30 rounded-2xl border border-dashed border-muted-foreground/30">
+            <div className="flex items-center gap-2 mb-4 text-[10px] font-black text-muted-foreground uppercase tracking-[0.2em]">
+              <ChevronDown className="w-3 h-3" /> Transaction Input
             </div>
             
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-1.5">
-                <Label htmlFor="qty" className="text-[10px] font-black text-muted-foreground ml-1 uppercase">Quantity</Label>
+                <Label htmlFor="qty" className="text-[10px] font-black text-muted-foreground ml-1 uppercase tracking-wider">Quantity</Label>
                 <div className="relative">
                   <Package className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                   <Input 
@@ -154,13 +165,13 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
                     value={qty} 
                     min="1" 
                     onChange={(e) => setQty(e.target.value)} 
-                    className="h-12 pl-10 text-lg font-black border-2 focus-visible:ring-primary/20"
+                    className="h-12 pl-10 text-lg font-black border-2 focus-visible:ring-primary/20 rounded-xl"
                   />
                 </div>
               </div>
 
               <div className="space-y-1.5">
-                <Label htmlFor="party" className="text-[10px] font-black text-muted-foreground ml-1 uppercase">
+                <Label htmlFor="party" className="text-[10px] font-black text-muted-foreground ml-1 uppercase tracking-wider">
                   {type === "IN" ? "Supplier Name" : "Customer Name"}
                 </Label>
                 <div className="relative">
@@ -170,8 +181,8 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
                     required 
                     value={party} 
                     onChange={(e) => setParty(e.target.value)} 
-                    placeholder={type === "IN" ? "e.g. Spica Hydraulics" : "e.g. John Doe"} 
-                    className="h-12 pl-10 border-2 focus-visible:ring-primary/20" 
+                    placeholder={type === "IN" ? "Supplier" : "Customer"} 
+                    className="h-12 pl-10 border-2 focus-visible:ring-primary/20 rounded-xl" 
                   />
                 </div>
               </div>
@@ -182,11 +193,11 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
             <Button 
               type="button" 
               variant="ghost" 
-              className="flex-1 h-12 font-bold text-muted-foreground" 
+              className="flex-1 h-12 font-bold text-muted-foreground rounded-xl" 
               onClick={() => setType(null)}
               disabled={loading}
             >
-              Back
+              Cancel
             </Button>
             <Button 
               type="submit" 
@@ -197,25 +208,15 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
               }`} 
               disabled={loading}
             >
-              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `RECORD ${type}`}
+              {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : `CONFIRM ${type}`}
             </Button>
           </div>
         </form>
       )}
 
-      {!type && (
-        <Button 
-          variant="ghost" 
-          className="w-full h-12 font-bold text-muted-foreground" 
-          onClick={onComplete}
-        >
-          Cancel
-        </Button>
-      )}
-
       <Separator className="my-6" />
 
-      {/* History Section */}
+      {/* Item Ledger (History) Section */}
       <div className="space-y-4">
         <div className="flex items-center justify-between">
           <h3 className="text-xs font-black uppercase tracking-widest text-muted-foreground flex items-center gap-2">
@@ -224,25 +225,25 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
           <Button 
             variant="ghost" 
             size="sm" 
-            className="text-destructive hover:text-destructive hover:bg-destructive/5 h-8 px-2 font-bold"
+            className="text-destructive hover:text-destructive hover:bg-destructive/5 h-8 px-2 font-bold rounded-lg"
             onClick={() => {
               setDeleteConfirmValue("");
               setIsDeleteDialogOpen(true);
             }}
           >
-            <Trash2 className="w-4 h-4 mr-1" /> Delete Item
+            <Trash2 className="w-4 h-4 mr-1" /> Delete Product
           </Button>
         </div>
         
-        <div className="space-y-3 max-h-[280px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted-foreground/20">
+        <div className="space-y-3 max-h-[300px] overflow-y-auto pr-2 scrollbar-thin scrollbar-thumb-muted-foreground/20">
           {transactions.length === 0 ? (
-            <div className="text-center py-10 rounded-xl border-2 border-dashed bg-muted/5">
+            <div className="text-center py-10 rounded-2xl border-2 border-dashed bg-muted/5">
               <HistoryIcon className="w-8 h-8 mx-auto mb-2 text-muted-foreground/30" />
-              <p className="text-xs text-muted-foreground font-medium uppercase tracking-tighter">No transactions recorded yet</p>
+              <p className="text-xs text-muted-foreground font-medium uppercase tracking-tighter">No transactions recorded</p>
             </div>
           ) : (
             transactions.map((t) => (
-              <div key={t.id} className="group relative flex items-center justify-between p-4 rounded-xl bg-white border-2 border-transparent hover:border-primary/10 hover:shadow-md transition-all">
+              <div key={t.id} className="group relative flex items-center justify-between p-4 rounded-2xl bg-white border-2 border-transparent hover:border-primary/10 hover:shadow-md transition-all">
                 <div className="flex items-center gap-4">
                   <div className={`flex items-center justify-center w-10 h-10 rounded-full ${t.type === 'IN' ? 'bg-secondary/10' : 'bg-destructive/10'}`}>
                     {t.type === 'IN' ? (
@@ -255,7 +256,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
                     <div className="text-xs font-black text-foreground uppercase tracking-tight">{t.party}</div>
                     <div className="flex items-center gap-1.5 text-[10px] text-muted-foreground font-bold mt-0.5">
                       <Calendar className="w-3 h-3" />
-                      {t.timestamp ? format(t.timestamp.toDate(), "MMM d, yyyy • HH:mm") : "Processing..."}
+                      {t.timestamp ? format(t.timestamp.toDate(), "MMM d, yyyy • HH:mm") : "Recording..."}
                     </div>
                   </div>
                 </div>
@@ -279,15 +280,15 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
               <div className="p-2 bg-destructive/10 rounded-full">
                 <AlertTriangle className="w-6 h-6" />
               </div>
-              DANGER ZONE
+              DELETION SECURITY
             </AlertDialogTitle>
             <AlertDialogDescription className="space-y-4 pt-2">
               <p className="text-foreground font-medium">
-                You are about to permanently remove <span className="font-black underline">{product.name}</span> and all its history from the database.
+                Warning: You are permanently removing <span className="font-black underline">{product.name}</span>. This action wipes the item and its entire transaction ledger.
               </p>
               <div className="space-y-3 bg-muted/50 p-4 rounded-xl border">
                 <Label htmlFor="delete-confirm" className="text-xs font-black text-muted-foreground uppercase tracking-widest">
-                  Type <span className="text-destructive">123</span> to authorize:
+                  Type <span className="text-destructive font-black">123</span> to confirm:
                 </Label>
                 <Input 
                   id="delete-confirm"
@@ -295,9 +296,8 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
                   value={deleteConfirmValue}
                   onChange={(e) => setDeleteConfirmValue(e.target.value)}
                   placeholder="---"
-                  className="h-12 border-2 text-center text-xl font-black tracking-[0.5em] focus-visible:ring-destructive/20 focus-visible:border-destructive uppercase"
+                  className="h-12 border-2 text-center text-xl font-black tracking-[0.5em] focus-visible:ring-destructive/20 focus-visible:border-destructive uppercase rounded-xl"
                   autoComplete="off"
-                  autoFocus 
                 />
               </div>
             </AlertDialogDescription>
@@ -310,7 +310,7 @@ export function LogTransactionForm({ product, transactions, onComplete }: Props)
                 setIsDeleteDialogOpen(false);
               }}
             >
-              KEEP PRODUCT
+              CANCEL
             </AlertDialogCancel>
             <AlertDialogAction
               disabled={deleteConfirmValue !== "123"}
