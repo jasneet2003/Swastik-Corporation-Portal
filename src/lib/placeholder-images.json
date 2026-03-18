@@ -1,3 +1,16 @@
 {
-  "placeholderImages": []
+  "placeholderImages": [
+    {
+      "id": "app-hero",
+      "description": "Professional hydraulic equipment background",
+      "imageUrl": "https://picsum.photos/seed/hydro77/1200/800",
+      "imageHint": "hydraulic machinery"
+    },
+    {
+      "id": "logo-placeholder",
+      "description": "Abstract engineering logo",
+      "imageUrl": "https://picsum.photos/seed/hlogo/200/200",
+      "imageHint": "engineering logo"
+    }
+  ]
 }
